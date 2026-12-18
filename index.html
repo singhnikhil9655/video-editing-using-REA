@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clipforge — Video Editor</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="brand"><span class="logo">Cf</span><span>Clipforge</span></div>
+    <nav class="menu">
+      <button id="btnNew" title="New project">New</button>
+      <button id="btnImport" title="Import media (⌘I)">Import</button>
+      <span class="sep"></span>
+      <button id="btnUndo" title="Undo (⌘Z)">Undo</button>
+      <button id="btnRedo" title="Redo (⇧⌘Z)">Redo</button>
+      <span class="sep"></span>
+      <button id="btnHelp" title="Keyboard shortcuts (?)">Shortcuts</button>
+    </nav>
+    <div class="project-name" id="projectName" contenteditable="true" spellcheck="false">Untitled Project</div>
+    <div class="top-right">
+      <label class="seq-label">Sequence
+        <select id="resSelect">
+          <option value="1920x1080">1080p · 16:9</option>
+          <option value="1280x720" selected>720p · 16:9</option>
+          <option value="1080x1920">Vertical · 9:16</option>
+          <option value="1080x1080">Square · 1:1</option>
+        </select>
+      </label>
+      <button class="primary" id="btnExport">Export</button>
+    </div>
+    <input type="file" id="fileInput" multiple accept="video/*,audio/*,image/*" hidden>
+  </header>
+
+  <main class="workspace">
+    <section class="panel left">
+      <div class="tabs">
+        <button class="tab active" data-tab="media">Project</button>
+        <button class="tab" data-tab="effects">Effects</button>
+      </div>
+      <div class="tab-body" data-body="media">
+        <div class="bin-toolbar">
+          <button id="btnImport2" class="primary-ghost">+ Import</button>
+          <button id="btnTitle" title="New title on timeline">T&nbsp;Title</button>
+          <button id="btnMatte" title="New color matte on timeline">■&nbsp;Matte</button>
+          <button id="btnRecap" title="Auto-build a highlight recap from all imported videos">✨&nbsp;Auto Recap</button>
+          <button id="btnFolder" class="hidden" title="Import everything from the server's media folder"></button>
+        </div>
+        <div class="bin" id="bin"></div>
+      </div>
+      <div class="tab-body hidden" data-body="effects">
+        <div class="effects" id="effects"></div>
+      </div>
+    </section>
+
+    <section class="panel monitor">
+      <div class="panel-title">Program: <span id="seqName">Sequence 01</span><span class="res-badge" id="resBadge">1280×720</span></div>
+      <div class="stage" id="stage"><canvas id="canvas" width="1280" height="720"></canvas></div>
+      <div class="transport">
+        <span class="tc accent" id="tcCurrent">00:00:00:00</span>
+        <div class="transport-btns">
+          <button data-tp="start" title="Go to start (Home)"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+          <button data-tp="prev" title="Previous frame (←)"><svg viewBox="0 0 24 24"><path d="M17 5v14L7 12z"/></svg></button>
+          <button data-tp="play" class="play" id="btnPlay" title="Play / Pause (Space)"><svg viewBox="0 0 24 24" id="playIcon"><path d="M7 4v16l13-8z"/></svg></button>
+          <button data-tp="next" title="Next frame (→)"><svg viewBox="0 0 24 24"><path d="M7 5v14l10-7z"/></svg></button>
+          <button data-tp="end" title="Go to end (End)"><svg viewBox="0 0 24 24"><path d="M4 5v14l11-7zM16 5h2v14h-2z"/></svg></button>
+        </div>
+        <span class="tc muted" id="tcDuration">00:00:00:00</span>
+      </div>
+    </section>
+
+    <section class="panel right">
+      <div class="panel-title">Effect Controls</div>
+      <div id="inspector" class="inspector"></div>
+    </section>
+  </main>
+
+  <div class="resizer" id="resizer" title="Drag to resize timeline"></div>
+
+  <section class="timeline-panel">
+    <div class="tl-toolbar">
+      <div class="tools">
+        <button class="tool active" data-tool="select" title="Selection tool (V)">
+          <svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 19z"/></svg>
+        </button>
+        <button class="tool" data-tool="razor" title="Razor tool (C)">
+          <svg viewBox="0 0 24 24"><path d="M14.5 3l-9 9 2 2 9-9zM4 15l-1 6 6-1z" /></svg>
+        </button>
+      </div>
+      <span class="sep"></span>
+      <button id="btnSplit" title="Split at playhead (S / ⌘K)">Split</button>
+      <button id="btnDup" title="Duplicate clip (⌘D)">Duplicate</button>
+      <button id="btnDelete" title="Delete clip (⌫)">Delete</button>
+      <span class="sep"></span>
+      <label class="toggle"><input type="checkbox" id="snapToggle" checked> Snap</label>
+      <div class="spacer"></div>
+      <span class="muted">Zoom</span>
+      <input type="range" id="zoom" min="8" max="400" value="60">
+    </div>
+    <div class="tl-scroll" id="tlScroll"><div class="tl-inner" id="tlInner"></div></div>
+  </section>
+</div>
+
+<div class="modal hidden" id="exportModal">
+  <div class="modal-card">
+    <h2>Export Media</h2>
+    <div class="form-row"><label for="exportName">File name</label><input id="exportName" value="my-video"></div>
+    <div class="form-row"><label for="exportFormat">Format</label><select id="exportFormat"></select></div>
+    <div class="form-row"><label for="exportFps">Frame rate</label>
+      <select id="exportFps"><option>24</option><option selected>30</option><option>60</option></select></div>
+    <div class="form-row"><label for="exportBitrate">Quality</label>
+      <select id="exportBitrate">
+        <option value="4000000">Medium · 4 Mbps</option>
+        <option value="8000000" selected>High · 8 Mbps</option>
+        <option value="16000000">Maximum · 16 Mbps</option>
+      </select></div>
+    <div class="summary" id="exportSummary"></div>
+    <p class="note">Rendering runs in real time inside your browser — keep this tab visible until it finishes.</p>
+    <div class="progress hidden" id="exportProgress"><div class="bar"><div id="exportBar"></div></div><span id="exportPct">0%</span></div>
+    <div class="actions">
+      <button id="exportCancel">Cancel</button>
+      <button class="primary" id="exportStart">Render</button>
+      <a class="btn primary hidden" id="exportDownload">Download</a>
+      <button class="primary hidden" id="exportSave">Save to folder</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal hidden" id="helpModal">
+  <div class="modal-card">
+    <h2>Keyboard shortcuts</h2>
+    <dl class="keys">
+      <dt>Space</dt><dd>Play / pause</dd>
+      <dt>V / C</dt><dd>Selection / Razor tool</dd>
+      <dt>S or ⌘K</dt><dd>Split at playhead</dd>
+      <dt>⌫ / Del</dt><dd>Delete selected clip</dd>
+      <dt>⌘D</dt><dd>Duplicate selected clip</dd>
+      <dt>⌘Z / ⇧⌘Z</dt><dd>Undo / redo</dd>
+      <dt>← / →</dt><dd>Step one frame (⇧ = 1 second)</dd>
+      <dt>Home / End</dt><dd>Jump to start / end</dd>
+      <dt>+ / −</dt><dd>Zoom timeline (or ⌘ + scroll)</dd>
+      <dt>⌘I</dt><dd>Import media</dd>
+    </dl>
+    <p class="note">Drag clips to move them between tracks, drag their edges to trim, and drag effects onto clips. Drag on the Program monitor to reposition the selected clip.</p>
+    <div class="actions"><button class="primary" id="helpClose">Got it</button></div>
+  </div>
+</div>
+
+<div class="drop-overlay hidden" id="dropOverlay"><div>Drop files to import</div></div>
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
